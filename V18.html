@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mission Solar Sales Tool</title>
+    
+    <!-- External Libs -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <!-- Design & Fonts -->
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F5F5F7;
+            color: #1d1d1f;
+            padding-bottom: 180px;
+        }
+        
+        .ms-orange { color: #F5A623; }
+        .bg-ms-orange { background-color: #F5A623; }
+        .ms-gradient { background: linear-gradient(135deg, #F5A623 0%, #F76B1C 100%); }
+
+        .custom-select {
+            appearance: none;
+            background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: 1em;
+        }
+
+        .ms-checkbox {
+            width: 20px; height: 20px;
+            border: 2px solid #d1d5db; border-radius: 6px;
+            display: flex; align-items: center; justify-content: center;
+            transition: 0.2s;
+        }
+        .ms-checkbox.checked {
+            background-color: #F5A623; border-color: #F5A623; color: white;
+        }
+
+        .spy-code {
+            font-family: monospace; opacity: 0.1; font-size: 10px;
+            user-select: none; pointer-events: none;
+        }
+        .spy-code:hover { opacity: 0.5; }
+
+        .interactive-text { transition: color 0.2s; }
+        .interactive-text:hover { color: #F5A623; cursor: pointer; }
+
+        #error-display {
+            display: none; position: fixed; inset: 0; background: white; z-index: 9999;
+            padding: 40px; text-align: center; color: #ef4444;
+        }
+
+        @media print {
+            body { background: white; padding: 0; }
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            .page-break-avoid { page-break-inside: avoid; break-inside: avoid; }
+            .print-flow { min-height: 0 !important; box-shadow: none !important; margin: 0 !important; width: 100% !important; max-width: none !important; }
+            input { border: none !important; background: transparent !important; padding: 0 !important; }
+        }
+    </style>
+</head>
+<body>
+    <div id="error-display">
+        <h2 class="text-2xl font-bold mb-2">Ein Fehler ist aufgetreten</h2>
+        <p id="error-msg">Bitte laden Sie die Seite neu.</p>
+    </div>
+    
+    <div id="root"></div>
+
+    <script>
+        window.onerror = function(msg, source, line) {
+            const el = document.getElementById('error-display');
+            const txt = document.getElementById('error-msg');
+            el.style.display = 'block';
+            txt.innerText = `${msg} (Zeile ${line})`;
+        };
+    </script>
+
+    <script type="text/babel">
+        const { useState, useMemo, Component } = React;
+
+        class ErrorBoundary extends Component {
+            constructor(props) { super(props); this.state = { hasError: false }; }
+            static getDerivedStateFromError(error) { return { hasError: true }; }
+            render() {
+                if (this.state.hasError) return <div className="p-10 text-center text-red-600">Das Tool muss neu geladen werden.</div>;
+                return this.props.children;
+            }
+        }
+
+        const Icon = ({ name, size = 20, className = "" }) => {
+            let content = null;
+            switch(name) {
+                case 'check': content = <path d="M20 6 9 17l-5-5"/>; break;
+                case 'plus': content = <path d="M5 12h14M12 5v14"/>; break;
+                case 'zap': content = <path d="M13 2 3 14h9l-1 8 10-12h-9l1-8Z"/>; break;
+                case 'home': content = <path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>; break;
+                case 'settings': content = <g><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.1a2 2 0 0 1-1-1.74v-.47a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></g>; break;
+                case 'euro': content = <g><path d="M4 10h12"/><path d="M4 14h9"/><path d="M19 6a7.7 7.7 0 0 0-5.2-2A7.9 7.9 0 0 0 6 12c0 4.4 3.5 8 7.8 8 2 0 3.8-.8 5.2-2"/></g>; break;
+                case 'layer': content = <g><path d="m12 19 7-7 3 3-7 7-3-3z"/><path d="m18 13-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="m2 2 7.586 7.586"/><circle cx="11" cy="11" r="2"/></g>; break;
+                case 'unlock': content = <path d="M12 17h.01M7 11V7a5 5 0 0 1 10 0v4"/>; break;
+                case 'lock': content = <g><path d="M19 11H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2zm-7-5a3 3 0 0 1 3 3v2H9V6a3 3 0 0 1 3-3z"/></g>; break;
+                case 'arrowLeft': content = <g><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></g>; break;
+                case 'printer': content = <g><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 14h12v8H6z"/></g>; break;
+                case 'user': content = <g><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></g>; break;
+                case 'star': content = <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>; break;
+            }
+            return <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>{content}</svg>;
+        };
+
+        // --- CONSTANTS & CALCULATION LOGIC ---
+        const FIX_COST_INSTALLATION = 5998.74; 
+        const FIX_MARGE = 6000.00;             
+        const BUFFER_PERCENT = 0.15;           
+
+        const calcPackagePrice = (wpItem, config) => {
+            if(!wpItem) return 0;
+            const wpEK = wpItem.ek;
+            const pumpEK = config.pumpGroup ? config.pumpGroup.ek : 0;
+            const bufEK = config.buffer ? config.buffer.ek : 0;
+            const wwEK = config.hotWater ? config.hotWater.ek : 0;
+            const optEK = (config.options || []).reduce((acc, opt) => acc + opt.ek, 0);
+
+            const totalCostBasis = wpEK + pumpEK + bufEK + wwEK + optEK + FIX_COST_INSTALLATION;
+            const bufferAmount = totalCostBasis * BUFFER_PERCENT;
+            const pos1Price = wpItem.price + FIX_COST_INSTALLATION + FIX_MARGE + bufferAmount;
+            return pos1Price;
+        };
+
+        const DATA = {
+            heatPumps: [
+                { id: 'stiebel-07', name: 'Stiebel Eltron WPL 7 Plus (R290) 7kW', ek: 8873.00, price: 10203.95 },
+                { id: 'stiebel-10', name: 'Stiebel Eltron WPL 10 Trend (R290) 10kW', ek: 9125.00, price: 10493.75 },
+                { id: 'stiebel-13', name: 'Stiebel Eltron WPL 13 Trend (R290) 13kW', ek: 9927.31, price: 11416.41 },
+                { id: 'lg-055', name: 'LG Therma V R32 H3-055P 5.5kW', ek: 4281.00, price: 4923.15 },
+                { id: 'lg-070', name: 'LG Therma V R290 H3-070P 7kW', ek: 5840.00, price: 6716.00 }, 
+                { id: 'lg-090', name: 'LG Therma V R290 H3-090P 9kW', ek: 5940.00, price: 6831.00 },
+                { id: 'lg-120', name: 'LG Therma V R290 H3-120P 12kW', ek: 7100.00, price: 8165.00 },
+                { id: 'lg-140', name: 'LG Therma V R290 H3-140P 14kW', ek: 7800.00, price: 8970.00 },
+                { id: 'lg-160', name: 'LG Therma V R290 H3-160P 16kW', ek: 8500.00, price: 9775.00 }
+            ],
+            pumpGroups: [
+                { id: 'std', name: '1x Pumpengruppe (Heizkörper)', ek: 312.48, price: 624.96 },
+                { id: 'mix', name: '1x Pumpengruppe (Fußbodenheizung)', ek: 367.48, price: 734.96 },
+                { id: 'dual-dir', name: '2x Pumpengruppen (2x Heizkörper)', ek: 588.38, price: 1176.76 },
+                { id: 'dual-mix', name: '2x Pumpengruppen (2x Fußbodenheizung)', ek: 643.38, price: 1286.76 },
+                { id: 'dual', name: '2x Pumpengruppen (1x Heizkörper & 1x Fußbodenheizung)', ek: 533.38, price: 1066.76 }
+            ],
+            buffers: [
+                { id: 'buf-100', name: 'Therm. Batterie für PV-Überschuss 100L', ek: 422.35, price: 844.70 },
+                { id: 'buf-200', name: 'Therm. Batterie für PV-Überschuss 200L', ek: 482.35, price: 964.70 },
+                { id: 'buf-300', name: 'Therm. Batterie für PV-Überschuss 300L', ek: 589.00, price: 1178.00 },
+                { id: 'buf-500', name: 'Therm. Batterie für PV-Überschuss 500L', ek: 754.00, price: 1508.00 },
+                { id: 'buf-800', name: 'Therm. Batterie für PV-Überschuss 800L', ek: 1200.24, price: 2400.48 },
+                { id: 'buf-1000', name: 'Therm. Batterie für PV-Überschuss 1000L', ek: 1275.60, price: 2551.20 },
+                { id: 'buf-1500', name: 'Therm. Batterie für PV-Überschuss 1500L', ek: 1953.60, price: 3907.20 },
+                { id: 'buf-2000', name: 'Therm. Batterie für PV-Überschuss 2000L', ek: 2399.00, price: 4798.00 },
+                { id: 'buf-500-r', name: 'Therm. Batterie PV 500L (Register)', ek: 766.00, price: 1532.00 },
+                { id: 'buf-800-r', name: 'Therm. Batterie PV 800L (Register)', ek: 994.24, price: 1988.48 },
+                { id: 'buf-1000-r', name: 'Therm. Batterie PV 1000L (Register)', ek: 1086.00, price: 2172.00 },
+                { id: 'buf-1500-r', name: 'Therm. Batterie PV 1500L (Register)', ek: 1359.60, price: 2719.20 },
+                { id: 'buf-2000-r', name: 'Therm. Batterie PV 2000L (Register)', ek: 2028.00, price: 4056.00 },
+            ],
+            hotWater: [
+                { id: 'ww-200', name: 'Trinkwasserspeicher 200L (+ Register)', ek: 1015.00, price: 2030.00 },
+                { id: 'ww-300', name: 'Trinkwasserspeicher 300L (+ Register)', ek: 1165.00, price: 2330.00 },
+                { id: 'ww-400', name: 'Trinkwasserspeicher 400L (+ Register)', ek: 1381.00, price: 2762.00 },
+                { id: 'ww-500', name: 'Trinkwasserspeicher 500L (+ Register)', ek: 1610.70, price: 3221.40 },
+                { id: 'friwa-800', name: 'Frischwasserstation 800L (Hygienik)', ek: 2800.24, price: 5600.48 },
+                { id: 'friwa-1000', name: 'Frischwasserstation 1000L (Hygienik)', ek: 2875.60, price: 5751.20 },
+                { id: 'friwa-1500', name: 'Frischwasserstation 1500L (Hygienik)', ek: 2959.60, price: 5919.20 },
+                { id: 'friwa-2000', name: 'Frischwasserstation 2000L (Hygienik)', ek: 4007.00, price: 8014.00 },
+                { id: 'none', name: 'Kein Warmwasserspeicher', ek: 0, price: 0 }
+            ],
+            optionals: [
+                { id: 'pv', name: 'PV Überschusssteuerung (Fremdsystem)', ek: 300.00, price: 600.00 },
+                { id: 'pv-therm', name: 'Integration Thermische PV', ek: 850.00, price: 1700.00 },
+                { id: 'hydraulik', name: 'Raumweise Hydraulischer Abgleich', ek: 0.00, price: 0.00 },
+                { id: 'digital', name: 'Digitale Steuerung (App + Desktop)', ek: 0.00, price: 0.00 }
+            ],
+            subsidies: [
+                { id: 'bund', name: 'Bundesförderung Kesseltausch (30% max 7.500€)', type: 'percent_gross', val: 0.30, max: 7500, default: true },
+                { id: 'land', name: 'Förderung Land Tirol (25% max 5.325€)', type: 'percent_gross', val: 0.25, max: 5325, default: true },
+                { id: 'ww-foerd', name: 'Förderung Warmwasserspeicher (25% max 750€)', type: 'percent_ww', val: 0.25, max: 750, default: true },
+                { id: 'oeko-tirol', name: 'Ökobonus Land Tirol', type: 'fixed', val: 3000.00, default: true },
+                { id: 'tiwag', name: 'TIWAG-Förderung', type: 'fixed', val: 300.00, default: true },
+                { id: 'bonus', name: 'Öko Steuerbonus (abhängig von Steuerklasse, max. 2.200€)', type: 'fixed', val: 1400.00, default: true }
+            ]
+        };
+
+        const fmt = (v) => new Intl.NumberFormat('de-AT', { style: 'currency', currency: 'EUR' }).format(v || 0);
+
+        const Logo = ({ className = "" }) => (
+            <div className={`flex items-center gap-3 ${className}`}>
+                <svg width="48" height="42" viewBox="0 0 48 42" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12.5 42V14.5L24 25.5L35.5 14.5V42H42V10L24 27L6 10V42H12.5Z" fill="#F5A623"/>
+                    <path d="M24 18C28.9706 18 33 13.9706 33 9C33 4.02944 28.9706 0 24 0C19.0294 0 15 4.02944 15 9C15 13.9706 19.0294 18 24 18Z" fill="#F76B1C"/>
+                    <path d="M6 10L0 4L4 0L10 6L6 10Z" fill="#F5A623"/>
+                    <path d="M42 10L48 4L44 0L38 6L42 10Z" fill="#F5A623"/>
+                </svg>
+                <div className="flex flex-col">
+                    <span className="font-bold text-xl leading-none text-gray-900 tracking-tight">Mission Solar</span>
+                    <span className="text-[10px] uppercase tracking-[0.2em] text-[#F5A623] font-bold mt-1">Wärmepumpen</span>
+                </div>
+            </div>
+        );
+
+        const SectionHeader = ({ icon, title, subtitle }) => (
+            <div className="flex items-center gap-3 mb-4 pb-2 border-b border-gray-100">
+                <div className="text-[#F5A623]"><Icon name={icon} size={22} /></div>
+                <div>
+                    <h3 className="font-semibold text-gray-900">{title}</h3>
+                    <p className="text-xs text-gray-500">{subtitle}</p>
+                </div>
+            </div>
+        );
+
+        const OfferSummary = ({ config, customer, setCustomer, onBack, isAdmin }) => {
+            const [discount, setDiscount] = useState(0); 
+            const [showDiscountInput, setShowDiscountInput] = useState(false);
+            
+            // Calculate Prices
+            const wpPriceNet = calcPackagePrice(config.wp, config);
+            const wwPriceNet = config.hotWater?.price || 0;
+            const pumpPriceNet = config.pumpGroup?.price || 0;
+            const bufPriceNet = config.buffer?.price || 0;
+            
+            const selectedOptions = config.options || [];
+            const optsNet = selectedOptions.reduce((a,b)=>a+b.price,0);
+            
+            const totalNet = wpPriceNet + pumpPriceNet + bufPriceNet + wwPriceNet + optsNet;
+            const vat = totalNet * 0.20;
+            const totalGross = totalNet + vat;
+            const finalGross = Math.max(0, totalGross - discount);
+            
+            const getSubsidyValue = (sub) => {
+                if (sub.type === 'fixed') return sub.val;
+                if (sub.type === 'percent_gross') return Math.min(finalGross * sub.val, sub.max);
+                if (sub.type === 'percent_ww') return Math.min(wwPriceNet * 1.2 * sub.val, sub.max); 
+                return 0;
+            };
+            const subs = (config.subsidies || []).reduce((acc, sub) => acc + getSubsidyValue(sub), 0);
+            const invest = Math.max(0, finalGross - subs);
+
+            const TEXT_POS_1 = ["Wärmepumpe angepasst auf Anlagengröße", "Inneneinheit mit Heizstab für Notbetrieb", "Steuerungseinheit Pumpengruppe für Heizkreis inkl. Mischermodul", "Verrohrung, hydraulische Komponenten (Ventile, Schlamm-, Mikroblasenabscheider)"];
+            const TEXT_POS_2 = ["Entkernung und Entsorgung bestehendes Heizsystem (exkl. Öltank)", "Fundamentarbeiten und Grabungsarbeiten im Außenbereich", "Leitungsverlegung bis 5 Meter inkl. Kernbohrung", "Vollständige Montage Inneneinheit und Verrohrung", "Dämmung Rohrsystem", "Füllung Heizsystem", "Elektroarbeiten inkl. Anschluss an Zählerkasten", "Vollständige Inbetriebnahme und Fertigmeldung an den Netzbetreiber"];
+            const TEXT_POS_3 = ["Heizlastberechnung zur optimalen Größenbestimmung", "Planung Hydraulik", "Komplette Förderabwicklung für Bund, Land und Gemeindeförderung", "Fertigmeldung Gemeinde & Netzbetreiber"];
+
+            return (
+                <div className="max-w-[210mm] mx-auto bg-white shadow-2xl p-12 relative text-sm text-gray-800 my-8 font-sans print-flow">
+                    <div className="absolute top-4 right-[-80px] flex flex-col gap-2 no-print">
+                        <button onClick={onBack} className="bg-gray-200 p-3 rounded-full hover:bg-gray-300 shadow"><Icon name="arrowLeft" /></button>
+                        <button onClick={() => window.print()} className="ms-gradient text-white p-3 rounded-full hover:shadow-lg shadow"><Icon name="printer" /></button>
+                    </div>
+
+                    <div className="flex justify-between items-end mb-12 border-b-2 border-ms-orange pb-6">
+                        <Logo />
+                        <div className="text-right text-xs text-gray-500 leading-relaxed">
+                            <div className="font-bold text-gray-900 text-sm mb-1">Mission Solar GmbH</div>
+                            <div>Adamgasse 23, 6020 Innsbruck</div>
+                            <div>Tel: +43 512-405060</div>
+                            <div>info@mission-solar.at | mission-solar.at</div>
+                        </div>
+                    </div>
+
+                    <div className="mb-10 bg-gray-50 p-6 rounded-xl border border-gray-100">
+                        <h3 className="font-bold ms-orange mb-4 text-xs uppercase tracking-wider">Kundendaten</h3>
+                        <div className="grid grid-cols-2 gap-6">
+                            <input placeholder="Vorname Nachname" className="p-2 border-b border-gray-300 bg-transparent focus:border-orange-400 outline-none w-full" value={customer.name} onChange={e=>setCustomer({...customer, name: e.target.value})} />
+                            <input placeholder="E-Mail Adresse" className="p-2 border-b border-gray-300 bg-transparent focus:border-orange-400 outline-none w-full" value={customer.email} onChange={e=>setCustomer({...customer, email: e.target.value})} />
+                            <input placeholder="Straße & Hausnummer" className="p-2 border-b border-gray-300 bg-transparent focus:border-orange-400 outline-none w-full col-span-2" value={customer.address} onChange={e=>setCustomer({...customer, address: e.target.value})} />
+                            <input placeholder="PLZ & Ort" className="p-2 border-b border-gray-300 bg-transparent focus:border-orange-400 outline-none w-full col-span-2" value={customer.city} onChange={e=>setCustomer({...customer, city: e.target.value})} />
+                        </div>
+                    </div>
+
+                    <div className="mb-8">
+                        <h2 className="text-xl font-bold mb-6">Ihr individuelles Angebot</h2>
+                        <table className="w-full text-left border-collapse">
+                            <thead className="bg-gray-100 text-xs text-gray-500 uppercase">
+                                <tr>
+                                    <th className="p-3 rounded-l-lg">Position & Leistung</th>
+                                    <th className="p-3 text-right rounded-r-lg">Betrag (Netto)</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-gray-100">
+                                <tr>
+                                    <td className="p-4 align-top">
+                                        <div className="font-bold text-base mb-1">1. Wärmepumpen-Systempaket</div>
+                                        <div className="text-gray-900 font-medium mb-3">{config.wp?.name}</div>
+                                        <div className="grid gap-4 text-xs text-gray-600 pl-2 border-l-2 border-gray-100">
+                                            <div><strong className="text-gray-900 block mb-1">Pos 1) Wärmepumpe & Technik</strong><ul className="list-disc pl-4 space-y-0.5 text-[11px] text-gray-500">{TEXT_POS_1.map((t,i) => <li key={i}>{t}</li>)}</ul></div>
+                                            <div><strong className="text-gray-900 block mb-1">Pos 2) Montage</strong><ul className="list-disc pl-4 space-y-0.5 text-[11px] text-gray-500">{TEXT_POS_2.map((t,i) => <li key={i}>{t}</li>)}</ul></div>
+                                            <div><strong className="text-gray-900 block mb-1">Pos 3) Planung & Behörden</strong><ul className="list-disc pl-4 space-y-0.5 text-[11px] text-gray-500">{TEXT_POS_3.map((t,i) => <li key={i}>{t}</li>)}</ul></div>
+                                        </div>
+                                    </td>
+                                    <td className="p-4 text-right align-top font-bold">{fmt(wpPriceNet)}</td>
+                                </tr>
+                                <tr><td className="p-4"><div className="font-bold">2. Hydraulik & Verteilung</div><div className="text-xs text-gray-500">{config.pumpGroup?.name}</div></td><td className="p-4 text-right align-top">{fmt(pumpPriceNet)}</td></tr>
+                                <tr><td className="p-4"><div className="font-bold">3. Pufferspeicher</div><div className="text-xs text-gray-500">{config.buffer?.name}</div></td><td className="p-4 text-right align-top">{fmt(bufPriceNet)}</td></tr>
+                                <tr><td className="p-4"><div className="font-bold">4. Warmwasserbereitung</div><div className="text-xs text-gray-500">{config.hotWater?.name}</div></td><td className="p-4 text-right align-top">{fmt(wwPriceNet)}</td></tr>
+                                
+                                {/* 5. Optionale Leistungen Grouped */}
+                                {selectedOptions.length > 0 && (
+                                    <tr>
+                                        <td className="p-4 align-top">
+                                            <div className="font-bold">5. Optionale Leistungen</div>
+                                            <ul className="list-disc pl-4 mt-1 space-y-0.5 text-[11px] text-gray-500">
+                                                {selectedOptions.map(opt => (
+                                                    <li key={opt.id}>
+                                                        {opt.name} {opt.price === 0 ? <strong>(inklusive)</strong> : ""}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        </td>
+                                        <td className="p-4 text-right align-top">{fmt(optsNet)}</td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                        
+                        {/* Summary Block - Moved out of table footer to avoid page-break repetition */}
+                        <div className="bg-gray-50/50 border-t-2 border-gray-200 mt-4 page-break-avoid">
+                            <div className="flex justify-between p-2 pr-4 pl-4 text-xs text-gray-500">
+                                <span>Summe Netto</span>
+                                <span>{fmt(totalNet)}</span>
+                            </div>
+                            <div className="flex justify-between p-2 pr-4 pl-4 text-xs text-gray-500">
+                                <span>+ 20% MwSt.</span>
+                                <span>{fmt(vat)}</span>
+                            </div>
+                            <div className="flex justify-between p-3 pr-4 pl-4 font-bold text-gray-700 border-t border-gray-200">
+                                <span 
+                                    className="interactive-text"
+                                    onClick={() => setShowDiscountInput(true)}
+                                    title="Klicken für Rabatt"
+                                >
+                                    Summe Brutto
+                                </span>
+                                <span>{fmt(totalGross)}</span>
+                            </div>
+                            
+                            {/* Discount - Hidden Logic */}
+                            {(showDiscountInput || discount > 0) && (
+                                <div className="p-2 pr-4 pl-4 flex justify-between items-center bg-orange-50 no-print">
+                                    <div className="flex items-center gap-2 text-xs text-gray-500 w-full justify-end">
+                                        <span>Rabatt / Korrektur (Brutto) €:</span>
+                                        <input 
+                                            type="number" 
+                                            autoFocus
+                                            className="w-24 p-1 border border-gray-300 rounded text-right text-xs bg-white focus:border-ms-orange outline-none"
+                                            value={discount === 0 ? '' : discount} 
+                                            onChange={e => setDiscount(Number(e.target.value))}
+                                            onBlur={() => { if(discount === 0) setShowDiscountInput(false); }}
+                                        />
+                                    </div>
+                                    <span className="text-xs text-orange-600 w-24 text-right">-{fmt(discount)}</span>
+                                </div>
+                            )}
+
+                            {/* Display Discount Row (Print & Screen if > 0) */}
+                            {discount > 0 && (
+                                <div className="flex justify-between p-3 pr-4 pl-4 font-bold text-orange-600 print-only">
+                                    <span>Sonderrabatt / Korrektur</span>
+                                    <span>-{fmt(discount)}</span>
+                                </div>
+                            )}
+                            
+                            <div className="flex justify-between p-4 font-bold text-lg border-t-2 border-gray-800">
+                                <span>Gesamtkosten für den Kunden</span>
+                                <span>{fmt(finalGross)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="mb-10 bg-green-50 p-6 rounded-xl border border-green-100 page-break-avoid">
+                        <div className="flex justify-between items-end mb-2"><h3 className="font-bold text-green-800">Mögliche Förderungen</h3><span className="text-xs text-green-600 font-medium">Werden nach Fertigstellung erstattet</span></div>
+                        <div className="space-y-1">{(config.subsidies || []).map(sub => { const val = getSubsidyValue(sub); return val > 0 ? (<div key={sub.id} className="flex justify-between text-green-700 text-xs"><span>{sub.name}</span><span>-{fmt(val)}</span></div>) : null; })}<div className="border-t border-green-200 pt-2 mt-2 flex justify-between font-bold text-green-900 text-base"><span>Effektive Investitionskosten</span><span>{fmt(invest)}</span></div></div>
+                    </div>
+
+                    <div className="page-break-avoid">
+                        <div className="text-[9px] text-gray-500 leading-normal space-y-3 mb-8 text-justify border-t border-gray-200 pt-4">
+                            <p>Angebot freibleibend und gültig bis 7 Tage nach Ausstellung. Das Angebot beinhaltet alle notwendigen Komponenten und Leistungen zur Errichtung einer funktionsfähigen Wärmepumpenanlage basierend auf den Angaben des Kunden. Es wird davon ausgegangen, dass Gebäude, Heizsystem und Elektroinstallation dem aktuellen Stand der Technik entsprechen. Eine Vor-Ort-Besichtigung kann zu Änderungen führen.</p>
+                            <p>Der Auftraggeber bestätigt die Eignung der bestehenden Heizflächen. Der Auftraggeber trägt Sorge für geeignete bauliche Maßnahmen zur Vermeidung von Schallübertragung und Frostschäden. Die angegebene Projektlaufzeit ist eine unverbindliche Schätzung.</p>
+                            <p><strong>Förderungen:</strong> Förderanträge werden im Namen des Kunden gestellt. Für den Erfolg kann jedoch keine Garantie übernommen werden. <strong>Zahlungsbedingungen:</strong> 60 % bei Freigabe zur Materialbestellung, 40 % nach Abschluss der elektrischen Anschlussarbeiten.</p>
+                            <p className="font-medium text-gray-700 mt-2">Mit Unterschrift stimmt der Kunde den AGBs der Mission Solar GmbH zu und erteilt eine unwiderrufliche Auftragsbestätigung:</p>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-12 mt-auto">
+                            <div><div className="border-b border-black h-12 mb-2"></div><div className="text-xs text-gray-500">Ort, Datum</div></div>
+                            <div><div className="border-b border-black h-12 mb-2"></div><div className="text-xs text-gray-500">Unterschrift Auftraggeber</div></div>
+                        </div>
+
+                        <div className="mt-12 pt-6 border-t border-gray-200 text-[8px] text-gray-400 text-center grid grid-cols-3 gap-4">
+                            <div><span className="font-bold text-gray-600 block">Mission Solar GmbH</span>Wir freuen uns auf eine Zusammenarbeit!</div>
+                            <div>Adamgasse 23, 6020 Innsbruck, AT<br/>FN-Nr.: FN603370i | USt.-ID: ATU79419425</div>
+                            <div>Tel.: +43 512-405060<br/>E-Mail: info@mission-solar.at<br/>Geschäftsführung: Christoph Prokes, Stefan Seiger</div>
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+
+        const StickyFooter = ({ grossA, grossB, investA, investB, subsA, subsB, compareMode, onCreateOffer, isAdmin, adminDataA, adminDataB, spyString }) => {
+            return (
+                <div className="fixed bottom-0 left-0 w-full bg-white/95 backdrop-blur-xl border-t border-gray-200 p-4 pb-6 z-50 shadow-[0_-5px_30px_rgba(0,0,0,0.1)] no-print">
+                    <div className="max-w-[1400px] mx-auto">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div className="flex items-center justify-between gap-4">
+                                <div className="flex flex-col">
+                                    <div className="text-[10px] uppercase font-bold text-gray-400 mb-1">Variante A</div>
+                                    <div className="flex items-baseline gap-3"><span className="text-sm text-gray-400 line-through">{fmt(grossA)}</span><span className="text-xl font-bold text-gray-900">{fmt(investA)}</span></div>
+                                    <span className="text-[10px] text-green-600">-{fmt(subsA)} Förderung</span>
+                                    {isAdmin && <div className="text-[9px] text-orange-600 mt-1 bg-orange-50 px-1 rounded">DB: {fmt(adminDataA.db)} ({adminDataA.margin}%)</div>}
+                                </div>
+                                <button onClick={() => onCreateOffer('A')} className="bg-ms-orange text-white px-4 py-2 rounded-lg text-sm font-medium shadow hover:shadow-lg transition-all">Angebot A</button>
+                            </div>
+                            {compareMode && (
+                                <div className="flex items-center justify-between gap-4 border-l border-gray-200 pl-8">
+                                    <div className="flex flex-col">
+                                        <div className="text-[10px] uppercase font-bold text-gray-400 mb-1">Variante B</div>
+                                        <div className="flex items-baseline gap-3"><span className="text-sm text-gray-400 line-through">{fmt(grossB)}</span><span className="text-xl font-bold text-gray-900">{fmt(investB)}</span></div>
+                                        <span className="text-[10px] text-green-600">-{fmt(subsB)} Förderung</span>
+                                        {isAdmin && <div className="text-[9px] text-orange-600 mt-1 bg-orange-50 px-1 rounded">DB: {fmt(adminDataB.db)} ({adminDataB.margin}%)</div>}
+                                    </div>
+                                    <button onClick={() => onCreateOffer('B')} className="bg-gray-800 text-white px-4 py-2 rounded-lg text-sm font-medium shadow hover:bg-black transition-all">Angebot B</button>
+                                </div>
+                            )}
+                        </div>
+                        {!isAdmin && <div className="absolute bottom-2 right-4 spy-code">{spyString}</div>}
+                    </div>
+                </div>
+            );
+        };
+
+        const ConfigPanel = ({ config, setConfig, variantName, currentGross, currentWWPrice, isAdmin, customer, setCustomer }) => {
+            const updateField = (field, value) => setConfig(prev => ({ ...prev, [field]: value }));
+            const toggleArray = (field, item) => setConfig(prev => {
+                const list = prev[field] || [];
+                const exists = list.find(i => i.id === item.id);
+                if (exists) return { ...prev, [field]: list.filter(i => i.id !== item.id) };
+                return { ...prev, [field]: [...list, item] };
+            });
+            const getSubsidyValue = (sub) => {
+                if (sub.type === 'fixed') return sub.val;
+                if (sub.type === 'percent_gross') return Math.min(currentGross * sub.val, sub.max);
+                if (sub.type === 'percent_ww') return Math.min(currentWWPrice * sub.val, sub.max);
+                return 0;
+            };
+
+            return (
+                <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 flex flex-col gap-6 relative overflow-hidden">
+                    <div className="absolute top-0 left-0 w-full h-1 ms-gradient opacity-80"></div>
+                    <div className="text-sm font-bold text-gray-400 uppercase tracking-widest mb-[-10px]">{variantName}</div>
+                    
+                    <div>
+                        <SectionHeader icon="zap" title="1. Wärmepumpe" subtitle="Systempaket" />
+                        <div className="bg-blue-50 border border-blue-100 p-3 rounded-lg text-xs text-blue-800 mb-3 font-medium flex items-start gap-2">
+                            <div className="mt-0.5"><Icon name="star" size={14}/></div>
+                            <div><strong>Rundum-Sorglos-Paket:</strong> Preis (Netto) enthält bereits Montage, Material, Planung & Inbetriebnahme!</div>
+                        </div>
+                        <select className="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl font-medium outline-none focus:border-orange-400 custom-select" value={config.wp?.id || ''} onChange={(e) => updateField('wp', DATA.heatPumps.find(p => p.id === e.target.value))}>
+                            {DATA.heatPumps.map(wp => (<option key={wp.id} value={wp.id}>{wp.name} - {fmt(calcPackagePrice(wp, config))}</option>))}
+                        </select>
+                    </div>
+                    <div><SectionHeader icon="settings" title="2. Hydraulik" subtitle="Verteilung" /><select className="w-full p-3 bg-white border border-gray-200 rounded-lg text-sm custom-select" value={config.pumpGroup?.id || ''} onChange={(e) => updateField('pumpGroup', DATA.pumpGroups.find(p => p.id === e.target.value))}>{DATA.pumpGroups.map(pg => (<option key={pg.id} value={pg.id}>{pg.name} (+{fmt(pg.price)})</option>))}</select></div>
+                    <div><SectionHeader icon="home" title="3. Puffer" subtitle="Speicher" /><select className="w-full p-3 bg-white border border-gray-200 rounded-lg text-sm custom-select" value={config.buffer?.id || ''} onChange={(e) => updateField('buffer', DATA.buffers.find(p => p.id === e.target.value))}>{DATA.buffers.map(b => (<option key={b.id} value={b.id}>{b.name} (+{fmt(b.price)})</option>))}</select></div>
+                    <div><SectionHeader icon="layer" title="4. Warmwasser" subtitle="Bereitung" /><select className="w-full p-3 bg-white border border-gray-200 rounded-lg text-sm custom-select" value={config.hotWater?.id || ''} onChange={(e) => updateField('hotWater', DATA.hotWater.find(p => p.id === e.target.value))}>{DATA.hotWater.map(hw => (<option key={hw.id} value={hw.id}>{hw.name} (+{fmt(hw.price)})</option>))}</select></div>
+                    <div>
+                        <SectionHeader icon="plus" title="5. Optionen" subtitle="Zusatz" />
+                        <div className="space-y-2">{DATA.optionals.map(opt => { const isSelected = (config.options || []).find(o => o.id === opt.id); return (<div key={opt.id} onClick={() => toggleArray('options', opt)} className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer ${isSelected ? 'border-ms-orange bg-orange-50' : 'border-gray-200'}`}><div className="flex items-center gap-3"><div className={`ms-checkbox ${isSelected ? 'checked' : ''}`}>{isSelected && <Icon name="check" size={14} />}</div><span className="text-sm">{opt.name}</span></div><span className="text-sm font-semibold">+{fmt(opt.price)}</span></div>) })}</div>
+                    </div>
+                    <div>
+                        <SectionHeader icon="euro" title="6. Förderung" subtitle="Automatisch" />
+                        <div className="flex flex-col gap-2">{DATA.subsidies.map(sub => { const isSelected = (config.subsidies || []).find(s => s.id === sub.id); const val = getSubsidyValue(sub); return val > 0 ? (<div key={sub.id} onClick={() => toggleArray('subsidies', sub)} className={`flex items-center justify-between p-3 rounded-lg border cursor-pointer ${isSelected ? 'bg-green-50 border-green-200' : 'bg-white border-gray-200'}`}><div className="flex items-center gap-3"><div className={`ms-checkbox ${isSelected ? 'checked bg-green-600 border-green-600' : ''}`}>{isSelected && <Icon name="check" size={14} />}</div><div className="flex flex-col"><span className="text-sm font-medium">{sub.name}</span></div></div><span className="text-sm font-bold text-green-700">-{fmt(val)}</span></div>) : null })}</div>
+                    </div>
+                </div>
+            );
+        };
+
+        const App = () => {
+            const [compareMode, setCompareMode] = useState(false);
+            const [isAdmin, setIsAdmin] = useState(false);
+            const [view, setView] = useState('config');
+            const [offerConfig, setOfferConfig] = useState(null);
+            const [customer, setCustomer] = useState({ name: '', email: '', address: '', city: '' });
+            
+            // Initial Config: Select Hydraulik & Digital by default
+            const createInitialConfig = () => ({ 
+                wp: DATA.heatPumps.find(p => p.id === 'lg-090') || DATA.heatPumps[5], 
+                pumpGroup: DATA.pumpGroups[0], 
+                buffer: DATA.buffers[2], 
+                hotWater: DATA.hotWater[1], 
+                options: DATA.optionals.filter(o => o.id === 'hydraulik' || o.id === 'digital'), 
+                subsidies: DATA.subsidies.filter(s => s.default) 
+            });
+            const [configA, setConfigA] = useState(createInitialConfig());
+            const [configB, setConfigB] = useState(createInitialConfig());
+
+            const calcValues = (cfg) => {
+                 const wpPriceNet = calcPackagePrice(cfg.wp, cfg);
+                 const wwPriceNet = cfg.hotWater?.price || 0;
+                 const compsNet = (cfg.pumpGroup?.price || 0) + (cfg.buffer?.price || 0) + wwPriceNet;
+                 const optsNet = (cfg.options || []).reduce((a,b)=>a+b.price,0);
+                 
+                 const totalNet = wpPriceNet + compsNet + optsNet;
+                 const totalGross = totalNet * 1.2; 
+                 
+                 const getSubsidyValue = (sub) => { if (sub.type === 'fixed') return sub.val; if (sub.type === 'percent_gross') return Math.min(totalGross * sub.val, sub.max); if (sub.type === 'percent_ww') return Math.min(wwPriceNet * 1.2 * sub.val, sub.max); return 0; };
+                 const subs = (cfg.subsidies || []).reduce((acc, sub) => acc + getSubsidyValue(sub), 0);
+                 const invest = Math.max(0, totalGross - subs);
+                 
+                 const wpEK = cfg.wp ? cfg.wp.ek : 0;
+                 const compsEK = (cfg.pumpGroup?.ek || 0) + (cfg.buffer?.ek || 0) + (cfg.hotWater?.ek || 0);
+                 const optsEK = (cfg.options || []).reduce((a,b)=>a+b.ek,0);
+                 const totalEKBase = wpEK + compsEK + optsEK + FIX_COST_INSTALLATION; 
+                 const bufferAmount = totalEKBase * BUFFER_PERCENT;
+                 const bufferedCost = totalEKBase + bufferAmount;
+                 const db = totalNet - bufferedCost;
+                 const margin = totalNet > 0 ? ((db / totalNet) * 100).toFixed(1) : 0;
+                 
+                 return { gross: totalGross, subs, invest, wwPrice: wwPriceNet, totalEKBase, bufferedCost, db, margin };
+            };
+            
+            const valsA = calcValues(configA);
+            const valsB = calcValues(configB);
+            const spyString = useMemo(() => `||| ${Math.floor(Math.random()*9000)+1000}_${valsA.margin}%_${(valsA.db/1000).toFixed(1)}k |||`, [valsA.gross, valsA.db, valsA.margin]);
+            const handleCreateOffer = (variant) => { setOfferConfig(variant === 'A' ? configA : configB); setView('offer'); };
+
+            return (
+                <ErrorBoundary>
+                    {view === 'offer' ? (
+                        <OfferSummary config={offerConfig} customer={customer} setCustomer={setCustomer} onBack={() => setView('config')} isAdmin={isAdmin} />
+                    ) : (
+                        <div className="min-h-screen">
+                            <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-gray-200">
+                                <div className="max-w-[1400px] mx-auto px-6 h-20 flex items-center justify-between">
+                                    <Logo />
+                                    <div className="flex items-center gap-4">
+                                        <div className="flex items-center gap-3"><span className="text-sm font-medium text-gray-900">Vergleich</span><label className="relative inline-flex items-center cursor-pointer"><input type="checkbox" className="sr-only peer" checked={compareMode} onChange={() => setCompareMode(!compareMode)} /><div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-ms-orange"></div></label></div>
+                                        <div onClick={() => setIsAdmin(!isAdmin)} className="cursor-pointer text-gray-300 hover:text-gray-600"><Icon name={isAdmin ? "unlock" : "lock"} size={16}/></div>
+                                    </div>
+                                </div>
+                            </header>
+                            <main className="max-w-[1400px] mx-auto px-6 py-8">
+                                {/* CUSTOMER DATA MOVED HERE - SEPARATE FULL WIDTH SECTION */}
+                                <div className="mb-8 bg-white p-6 rounded-2xl shadow-sm border border-gray-200">
+                                    <h3 className="font-bold text-[#F5A623] mb-4 text-xs uppercase tracking-wider">Kundeninformationen</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div className="flex items-center gap-3 border-b border-gray-200 py-2">
+                                            <Icon name="user" size={18} className="text-gray-400"/>
+                                            <input className="w-full bg-transparent text-sm outline-none" placeholder="Name Kunde" value={customer.name} onChange={e=>setCustomer({...customer, name:e.target.value})} />
+                                        </div>
+                                        <div className="flex items-center gap-3 border-b border-gray-200 py-2">
+                                            <span className="text-gray-400 text-sm font-bold">@</span>
+                                            <input className="w-full bg-transparent text-sm outline-none" placeholder="Email Adresse" value={customer.email} onChange={e=>setCustomer({...customer, email:e.target.value})} />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className={`grid gap-8 ${compareMode ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'}`}>
+                                    <div className="flex flex-col gap-6"><ConfigPanel config={configA} setConfig={setConfigA} variantName="Variante A" currentGross={valsA.gross} currentWWPrice={valsA.wwPrice} isAdmin={isAdmin} customer={customer} setCustomer={setCustomer} /></div>
+                                    {compareMode && (<div className="flex flex-col gap-6 border-l border-dashed border-gray-300 pl-8 -ml-4"><ConfigPanel config={configB} setConfig={setConfigB} variantName="Variante B" currentGross={valsB.gross} currentWWPrice={valsB.wwPrice} isAdmin={isAdmin} customer={customer} setCustomer={setCustomer} /></div>)}
+                                </div>
+                            </main>
+                            <StickyFooter grossA={valsA.gross} subsA={valsA.subs} investA={valsA.invest} grossB={valsB.gross} subsB={valsB.subs} investB={valsB.invest} compareMode={compareMode} onCreateOffer={handleCreateOffer} isAdmin={isAdmin} adminDataA={valsA} adminDataB={valsB} spyString={spyString} />
+                        </div>
+                    )}
+                </ErrorBoundary>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
